@@ -1,2 +1,2 @@
 # ai_slop_wireless_transmitter
-ai slop wireless transmitter website
+ai slop ultra low power wireless transmitter website
