@@ -1,0 +1,50 @@
+<!DOCTYPE html>
+<html lang="nl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>ECO260 Simulator</title>
+
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            background: #101827;
+            color: white;
+            text-align: center;
+            padding-top: 100px;
+        }
+
+        button {
+            padding: 15px 30px;
+            background: #16a34a;
+            color: white;
+            border: none;
+            border-radius: 8px;
+            cursor: pointer;
+            font-size: 18px;
+        }
+
+        button:hover {
+            background: #15803d;
+        }
+    </style>
+</head>
+
+<body>
+
+    <h1>ECO260 Simulator</h1>
+    <p>Welkom bij de radio simulator.</p>
+
+    <button onclick="sayHello()">Klik hier</button>
+
+    <h2 id="message"></h2>
+
+    <script>
+        function sayHello() {
+            document.getElementById("message").innerText =
+                "Hello World!";
+        }
+    </script>
+
+</body>
+</html>
