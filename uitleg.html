@@ -1,0 +1,33 @@
+<!DOCTYPE html>
+<html lang="nl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Uitleg — ECO260 Radio Lab</title><link rel="stylesheet" href="style.css"></head><body>
+<nav><b>ECO260 Radio Lab</b><a href="index.html">Simulator</a><a href="ber.html">BER-curves</a><a href="enocean.html">EnOcean</a><a href="bronnen.html">Bronnen</a><a class="on" href="uitleg.html">Uitleg</a><a href="v1-schatting.html">v1 (ongesourced)</a></nav>
+<main>
+<h1>Uitleg en model</h1>
+<section class="card"><h2>Wat de simulator doet</h2>
+<p>Eén druk op de ECO 260 levert 120–210 µJ. De simulator rekent uit hoeveel pakketten daarmee passen en hoe vaak ze aankomen.</p>
+<ol>
+<li><b>Beschikbare energie</b> = energie per actuatie × extra efficiëntie.</li>
+<li><b>Pakketten per druk</b> = floor(beschikbaar / energie per pakket).</li>
+<li><b>RSSI</b> = TX − padverlies(afstand). Padverlies = 20·log10(f in MHz) − 27,55 + 10·n·log10(d).</li>
+<li><b>PER</b> = voor 802.15.4: 1 − (1 − BER)<sup>bits</sup>, met de BER-curve van OQPSK uit siggen, verankerd aan de papergrens (1% bij −98 dBm) en 1 dB Eb/N0 per dB RSSI. Voor BLE en LoRa: logistische curve met 1% bij de drempel. In beide gevallen komt de extra ruis erbij.</li>
+<li><b>Geslaagde pakketten</b> = pakketten per druk × (1 − PER).</li>
+<li><b>Max bereik</b> = afstand waar RSSI gelijk is aan drempel + ruis + fade margin.</li>
+</ol></section>
+<section class="card"><h2>Instelbord per protocol</h2>
+<p>Het paneel verandert per techniek: BLE en 802.15.4 hebben payload en TX; LoRa heeft SF, coding rate, payload en TX (0 of 14 dBm, zoals gemeten in S3); EnOcean heeft variant (868 ASK, 902 FSK of 928 FSK), modus (3 sub-telegrammen standaard of 2 bij enhanced security) en een optie om het bereik te kalibreren op de datasheet. De grafieken gebruiken altijd de instellingen van alle protocollen tegelijk.</p></section>
+<section class="card"><h2>Belangrijkste beperkingen</h2>
+<div class="warn">BLE- en 802.15.4-energie is gemeten bij één TX-niveau (+2 resp. −3 dBm). De TX-slider verandert dus het bereik, niet de energie.</div>
+<div class="warn">De LoRa-energie is een systeem-bovengrens per 255-byte pakket. Voor korte pakketten overschat dat, maar de orde van grootte (mJ) blijft: een ECO 260 haalt dat niet.</div>
+<div class="warn">EnOcean: het aantal sub-telegrammen ligt vast door de firmware (S7). De energie per sub-telegram is daarom het budget (energie ÷ aantal), geen meting. De bron geeft geen gevoeligheid; de optionele kalibratie op "300 m vrij veld" is pessimistisch en niet vergelijkbaar met de lab-gevoeligheid van BLE en 802.15.4. Zie de pagina <a href="enocean.html">EnOcean</a>.</div>
+<div class="warn">PER-curves, padverlies en LoRa-gevoeligheid zijn modellen, geen metingen. Zie de kolom "Type" op de Bronnen-pagina.</div>
+<div class="warn">De siggen-curves zijn voor een ideale ontvanger (geen carrier recovery, perfecte timing). Een echte 802.15.4-chip gebruikt DSSS-spreiding; dat zit niet in de OQPSK-curve. Alleen de <i>vorm</i> van de waterval komt uit siggen, de plaats ervan komt uit de paper.</div></section>
+<section class="card"><h2>Een protocol of bron toevoegen</h2>
+<p>Alles staat in <code>data.js</code>: voeg een bron toe aan <code>SOURCES</code>, een object aan <code>PROTOS</code> (met <code>e0</code>/<code>eL</code>, <code>thr</code>, <code>f</code>, <code>ovh</code>, <code>rate</code>) en sliders in <code>UI</code>. Voor een nieuw type berekening voeg je een <code>else if</code> toe in <code>calc()</code> in <code>index.html</code>. Zet er daarna een rij bij op de Bronnen-pagina.</p>
+<h3>BER-curves opnieuw maken</h3>
+<p>De curves staan in <code>ber-data.js</code> (gegenereerd, niet met de hand aanpassen). Opnieuw maken kan met siggen 0.6.0 (Python-pakket of zelf gebouwd, zie de siggen-README) en NumPy:</p>
+<pre><code>python tools/make_ber.py</code></pre>
+<p>Het script schrijft <code>ber-data.js</code> in de map boven <code>tools/</code>. Pas <code>MODS</code> of <code>GRID</code> bovenaan het script aan voor andere modulaties of een ander Eb/N0-bereik. Een protocol in <code>data.js</code> gebruikt een curve via <code>ber:"OQPSK"</code> (naam zoals in <code>ber-data.js</code>) en moet een <code>thr</code> hebben.</p>
+<h3>Hosten op GitHub</h3>
+<p>Zet alle bestanden (<code>index.html, ber.html, enocean.html, bronnen.html, uitleg.html, data.js, ber-data.js, ber-lib.js, style.css, v1-schatting.html</code>; de map <code>tools/</code> mag mee maar is niet nodig om de site te tonen) in dezelfde map van de repo en activeer Pages (Settings → Pages → main / root).</p></section>
+</main></body></html>

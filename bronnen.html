@@ -1,0 +1,48 @@
+<!DOCTYPE html>
+<html lang="nl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Bronnen — ECO260 Radio Lab</title><link rel="stylesheet" href="style.css"></head><body>
+<nav><b>ECO260 Radio Lab</b><a href="index.html">Simulator</a><a href="ber.html">BER-curves</a><a href="enocean.html">EnOcean</a><a class="on" href="bronnen.html">Bronnen</a><a href="uitleg.html">Uitleg</a><a href="v1-schatting.html">v1 (ongesourced)</a></nav>
+<main>
+<h1>Bronnen en waarden</h1>
+<p class="sub">Type: <b>direct</b> = staat zo in de bron · <b>afgeleid</b> = door ons berekend uit bronwaarden · <b>model</b> = formule of fit · <b>aanname</b> = geen bron.</p>
+
+<section class="card"><h2>Bronnen</h2><ol id="src"></ol></section>
+
+<section class="card"><h2>Gebruikte waarden</h2><div class="tw"><table class="t2">
+<tr><th>Waarde</th><th>Getal</th><th>Type</th><th>Bron en hoe gevonden</th></tr>
+<tr><td>ECO 260 energie per actuatie</td><td>120–210 µJ @ 2 V</td><td>direct</td><td>S1: "Energy output 120 … 210 µJ @ 2 V (with suitable power management)". Slider in de simulator. S7 §1.3: PTM 535 wordt gevoed door "ECO 260 or equivalent energy pulse".</td></tr>
+<tr><td>BLE: PHY-overhead</td><td>8 byte</td><td>direct</td><td>S2 §2: beide protocollen hebben 8 byte PHY-overhead.</td></tr>
+<tr><td>BLE: 1% PER-drempel</td><td>−93 dBm (39 B en 21 B)</td><td>direct</td><td>S2 §3.3 (CC2650, kamertemperatuur, indoor).</td></tr>
+<tr><td>BLE: energie per frame (39 B)</td><td>≤ 19,1 µJ</td><td>afgeleid</td><td>S2 §3.6: η_min = 0,49 µJ/byte bij +2 dBm (full-house). η = E/(L·K) met K ≤ 1, dus E ≤ 0,49 × 39. De exacte waarden staan alleen in Fig. 1 (grafiek).</td></tr>
+<tr><td>802.15.4: 1% PER-drempel</td><td>−98 dBm (39 B), −99 dBm (21 B)</td><td>direct</td><td>S2 §3.3.</td></tr>
+<tr><td>802.15.4: energie per frame (39 B)</td><td>≤ 47,2 µJ</td><td>afgeleid</td><td>S2 §3.6: η_min = 1,21 µJ/byte bij −3 dBm; zelfde redenering. Paper: ≈3× BLE bij +5 dBm.</td></tr>
+<tr><td>Energie-schaling met payload</td><td>lineair in frame-bytes</td><td>aanname</td><td>De paper noemt een constant radio-overhead maar geeft de verdeling niet. Houd payload dicht bij 21–39 B voor betrouwbare resultaten.</td></tr>
+<tr><td>PER-curve (BLE, LoRa, EnOcean-kalibratie)</td><td>logistisch, 1% bij drempel</td><td>model</td><td>Eigen fit door de drempels uit S2 (BLE: bijna 100% PER onder −99 dBm). Vorm niet uit de paper. Gebruikt waar siggen geen referentie-ontvanger heeft (GFSK, CSS).</td></tr>
+<tr><td>BER-curves per modulatie</td><td>13 modulaties, −2…26 dB Eb/N0</td><td>afgeleid</td><td>S6: door ons gemeten met <code>siggen.ber_curve</code> (ideale ontvanger, 8 samples/symbool, RRC 0,2, min. 100 fouten of 1 Mbit per punt) en vergeleken met de theorie uit S6 (<code>docs/ber-and-receiver.md</code>). Zie <a href="ber.html">BER-curves</a>; script: <code>tools/make_ber.py</code>.</td></tr>
+<tr><td>802.15.4: PER-curve</td><td>PER = 1 − (1 − BER)<sup>bits</sup>, 1% bij −98 dBm (39 B)</td><td>model</td><td>BER-vorm = OQPSK-curve uit S6, verankerd aan de papergrens uit S2: Eb/N0 verschuift 1 dB per dB RSSI. Aanname: de curve van gewone O-QPSK stelt de 802.15.4-PHY voor (DSSS-spreiding en echte chip niet gemodelleerd).</td></tr>
+<tr><td>LoRa SX1276: energie per event</td><td>≈36 mJ (0 dBm), ≈43 mJ (14 dBm) voor 1800 B in 8 pakketten</td><td>afgeleid</td><td>S3 §3–4: gewogen vermogen 40 ± 3 µW resp. 48 ± 2 µW over 15 min (× 900 s). Per pakket 4,5 resp. 5,4 mJ. Systeemniveau (incl. 0,3 s RX-venster en ASIC), dus bovengrens.</td></tr>
+<tr><td>LoRa RX</td><td>13,2 mA, 350 ms, 3,3 V</td><td>direct</td><td>S3 §3. Niet gebruikt in de zendberekening, wel in de 36 mJ verwerkt.</td></tr>
+<tr><td>LoRa airtime</td><td>formule</td><td>model</td><td>S5 (Semtech AN1200.13, zoals geïmplementeerd in ifTNT/lora-air-time). CRC uit, expliciete header, 8 preamble-symbolen.</td></tr>
+<tr><td>LoRa SNR-limiet en ruisgetal</td><td>−7,5 − 2,5·(SF−7) dB; NF 6 dB</td><td>model</td><td>Semtech-conventie, <b>niet</b> uit onze papers. Alleen gebruikt voor bereik/PER.</td></tr>
+<tr><td>EnOcean: energie per sub-telegram</td><td>≤ 40–70 µJ (3 sub-telegrammen), ≤ 60–105 µJ (2)</td><td>afgeleid</td><td>S1: ECO 260 levert 120–210 µJ @ 2 V. S7 §2.1 en §3.5: PTM 535 wordt door de ECO 260 gevoed en zendt per actuatie 3 sub-telegrammen (standaard) of 2 (enhanced security). Budget = energie ÷ aantal: 120/3 = 40, 210/3 = 70. Bovengrens, want de bron geeft niet hoeveel energie de zender zelf gebruikt. Eerder gebaseerd op S4 (ECO 200 met PTM 330).</td></tr>
+<tr><td>PTM 535: varianten</td><td>868,3 MHz ASK +5 dBm · 902,875 MHz FSK +4 dBm · 928,35 MHz FSK 0 dBm</td><td>direct</td><td>S7 §1.3. Antennes: 86 mm (535), 64 mm (535U/J), S7 §5.3. Ordercodes S3001/S3051/S3061-A535, S7 §1.8.</td></tr>
+<tr><td>PTM 535: aantal en duur sub-telegrammen</td><td>3 × ≈0,7 ms (standaard), 2 × ≈1,3 ms (security), binnen 40 ms</td><td>direct</td><td>S7 §3.5. Per actuatie = indrukken óf loslaten van de ECO 260.</td></tr>
+<tr><td>PTM 535: datasnelheid, telegramlengte, actuatiesnelheid</td><td>125 kbps · 7 byte · max. 5 per seconde</td><td>direct</td><td>S7 §1.3, §3.1, §3.4 (RPS en 1BS), §3.5. Zuivere databits: 56 bit / 125 kbps = 0,448 ms (afgeleid); de rest van de 0,7 ms is niet gespecificeerd.</td></tr>
+<tr><td>PTM 535: RF-energie per sub-telegram</td><td>≈ 2,2 µJ (+5 dBm, 0,7 ms)</td><td>afgeleid</td><td>Vermogen × zendtijd uit S7 (3,16 mW × 0,7 ms). Dat is ≈ 4 % van het budget van 55 µJ per sub-telegram; de rest gaat naar conversie, regeling en verliezen (verdeling niet in de bronnen).</td></tr>
+<tr><td>PTM 535: bereik</td><td>tot 300 m vrij veld, tot 30 m binnen; gangen 30 m, hallen tot 100 m; gipsplaat 30 m (max. 5 wanden); beton 10 m (max. 1 plafond)</td><td>direct</td><td>S7 §1.3 en §5.5. De manual noemt dit "a rough guide only". Geen gevoeligheid of PER-drempel opgegeven.</td></tr>
+<tr><td>EnOcean: optionele bereikkalibratie</td><td>drempel = TX − padverlies(300 m, n = 2)</td><td>afgeleid</td><td>Alleen als je "Datasheet-kalibratie" kiest. Voor 868,3 MHz en +5 dBm geeft dit ≤ −75,8 dBm. Pessimistisch: als de module echt 300 m haalt, is de ontvanger minstens zo gevoelig. Uit staand standaard, en niet vergelijkbaar met de lab-gevoeligheid van BLE en 802.15.4.</td></tr>
+<tr><td>Padverlies (FSPL + exponent n)</td><td>20·log10(f) − 27,55 + 10·n·log10(d)</td><td>aanname</td><td>Standaard log-distance model, n instelbaar. Geen paper.</td></tr>
+<tr><td>Extra conversie-efficiëntie</td><td>100% standaard</td><td>aanname</td><td>S1 geeft de energie al "met geschikt power management", dus standaard geen extra verlies.</td></tr>
+</table></div></section>
+
+<section class="card"><h2>Nog niet opgenomen (geen waarden gelezen)</h2>
+<p>OOK/4-ASK (EnOcean) en de PSK/QAM-modulaties hebben nu wel een BER-curve (<a href="ber.html">BER-curves</a>), maar nog geen eigen protocol in de simulator omdat de bronnen geen gevoeligheid geven. FSK en MSK hebben in siggen geen referentie-ontvanger. Z-Wave, Sigfox, AM/FM en Wireless M-Bus ontbreken bewust: ik heb er nog geen waarden uit een paper gehaald. Kandidaat-bronnen om uit te lezen:</p>
+<ul>
+<li>Singh et al. (2020), Energy Consumption Analysis of LPWAN Technologies (LoRaWAN, DASH7, Sigfox, NB-IoT), <a href="https://doi.org/10.3390/s20174794">doi:10.3390/s20174794</a></li>
+<li>Casals et al. (2019), A Sigfox Energy Consumption Model, Sensors 19(4), 681</li>
+<li>Moreno-Cruz et al. (2020), treNch: ultra-low-power protocol for energy harvesting, <a href="https://doi.org/10.3390/s20216156">doi:10.3390/s20216156</a></li>
+</ul></section>
+</main>
+<script src="data.js"></script>
+<script>document.getElementById("src").innerHTML=Object.keys(SOURCES).map(k=>`<li><b>${k}</b> — ${SOURCES[k].short}<br><a href="${SOURCES[k].url}" target="_blank" rel="noopener">${SOURCES[k].url}</a></li>`).join("");</script>
+</body></html>

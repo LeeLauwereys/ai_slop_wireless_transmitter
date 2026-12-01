@@ -1,0 +1,75 @@
+<!DOCTYPE html>
+<html lang="nl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>BER-curves — ECO260 Radio Lab</title><link rel="stylesheet" href="style.css"></head><body>
+<nav><b>ECO260 Radio Lab</b><a href="index.html">Simulator</a><a class="on" href="ber.html">BER-curves</a><a href="enocean.html">EnOcean</a><a href="bronnen.html">Bronnen</a><a href="uitleg.html">Uitleg</a><a href="v1-schatting.html">v1 (ongesourced)</a></nav>
+<main>
+<h1>BER-curves</h1>
+<p class="sub">Bitfoutkans tegen Eb/N0 voor een ideale ontvanger over AWGN, gemeten met de referentie-ontvanger van <a href="https://github.com/ronnymilleo/siggen" target="_blank" rel="noopener">siggen</a> (S6). Stippen = meting, stippellijn = theorie.</p>
+
+<section class="card"><h2>Kies modulaties</h2><div class="tabs" id="mods"></div>
+<div class="top"><label><input type="checkbox" id="showTheory" checked> theoriecurve</label><label><input type="checkbox" id="showMeas" checked> metingen</label></div>
+<div id="chart"></div><div class="legend" id="legend"></div>
+<p class="note">Een meetpunt met 0 fouten is weggelaten (BER lager dan 1 / aantal bits). Metingen met weinig fouten (&lt; 50) schommelen sterk door statistiek; de simulator gebruikt daar de theoriecurve.</p></section>
+
+<section class="card"><h2>Benodigde Eb/N0</h2><div class="tw"><table id="req"></table></div>
+<p class="note">Afgelezen uit de curve die de simulator gebruikt (gemeten, met theorie bij te weinig fouten). Kleiner = gevoeliger.</p></section>
+
+<section class="card"><h2>Wat dit wel en niet is</h2>
+<div class="warn">Dit zijn ideale basisband-ontvangers: perfecte timing, bekende gain, geen carrier recovery, harde beslissingen, geen foutcorrectie. Echte chips (CC2650, SX1276, EnOcean-ontvangers) halen andere waarden.</div>
+<div class="warn">Voor BLE (GFSK) en LoRa (CSS) heeft siggen geen referentie-ontvanger (FSK/MSK en CSS ontbreken), dus daar blijft de simulator bij de eigen logistische fit. Voor 802.15.4 gebruikt de simulator de curve van <b>OQPSK</b> als vorm; de DSSS-spreiding van de echte PHY zit er niet in. EnOcean (ASK) staat hier als <b>OOK</b>/<b>4-ASK</b>, maar de bron geeft geen gevoeligheid. Alleen als je in de simulator de optionele datasheet-kalibratie kiest, krijgt EnOcean een (pessimistisch) bereik.</div>
+<p class="note" id="meta"></p></section>
+</main>
+<script src="data.js"></script>
+<script src="ber-data.js"></script>
+<script src="ber-lib.js"></script>
+<script>
+"use strict";
+const $=id=>document.getElementById(id);
+const NAMES=Object.keys(BER.curves);
+const COL=["#8b5cf6","#84cc16","#3b82f6","#10b981","#f59e0b","#ef4444","#ec4899","#14b8a6","#a855f7","#64748b","#0ea5e9","#f97316","#22c55e"];
+const on=new Set(["BPSK","OQPSK","OOK","16-QAM"].filter(n=>NAMES.includes(n)));
+const colOf=n=>COL[NAMES.indexOf(n)%COL.length];
+
+function buildTabs(){
+  $("mods").innerHTML="";
+  NAMES.forEach(n=>{
+    const b=document.createElement("button");b.className="tab"+(on.has(n)?" on":"");
+    b.innerHTML=`<i style="background:${colOf(n)}"></i>${n}`;
+    b.onclick=()=>{on.has(n)?on.delete(n):on.add(n);buildTabs();draw();};
+    $("mods").appendChild(b);
+  });
+}
+function draw(){
+  const W=720,H=360,m={l:54,r:12,t:10,b:34},X0=-2,X1=26,YL0=-7,YL1=0;
+  const X=g=>m.l+((g-X0)/(X1-X0))*(W-m.l-m.r),Y=v=>m.t+((YL1-Math.log10(v))/(YL1-YL0))*(H-m.t-m.b);
+  let s=`<svg viewBox="0 0 ${W} ${H}" width="100%" role="img" aria-label="BER versus Eb/N0">`;
+  for(let e=YL0;e<=YL1;e++){const y=Y(Math.pow(10,e));s+=`<line class="g" x1="${m.l}" x2="${W-m.r}" y1="${y}" y2="${y}"/><text x="${m.l-6}" y="${y+4}" text-anchor="end">1e${e}</text>`;}
+  for(let g=X0;g<=X1;g+=4){s+=`<line class="g" x1="${X(g)}" x2="${X(g)}" y1="${m.t}" y2="${H-m.b}"/><text x="${X(g)}" y="${H-14}" text-anchor="middle">${g}</text>`;}
+  s+=`<text x="${(m.l+W-m.r)/2}" y="${H-1}" text-anchor="middle">Eb/N0 (dB)</text>`;
+  const clamp=v=>Math.min(Math.max(v,Math.pow(10,YL0)),1);
+  on.forEach(n=>{
+    const c=BER.curves[n],col=colOf(n);
+    if($("showTheory").checked){
+      const pts=c.g.map((g,i)=>[g,c.theory[i]]).filter(p=>p[1]!==null&&p[1]>=Math.pow(10,YL0));
+      if(pts.length)s+=`<polyline fill="none" stroke="${col}" stroke-width="1.6" stroke-dasharray="5 4" points="${pts.map(p=>X(p[0]).toFixed(1)+","+Y(clamp(p[1])).toFixed(1)).join(" ")}"/>`;
+    }
+    if($("showMeas").checked){
+      c.g.forEach((g,i)=>{if(c.errs[i]>0&&c.meas[i]>=Math.pow(10,YL0))s+=`<circle cx="${X(g).toFixed(1)}" cy="${Y(c.meas[i]).toFixed(1)}" r="2.8" fill="${col}"${c.errs[i]<50?' fill-opacity=".45"':""}/>`;});
+    }
+  });
+  s+="</svg>";
+  $("chart").innerHTML=s;
+  $("legend").innerHTML=[...on].map(n=>`<span><i style="background:${colOf(n)}"></i>${n}</span>`).join("");
+}
+function req(){
+  const f=v=>isFinite(v)&&v<60?v.toFixed(1)+" dB":"> 60 dB";
+  const rows=NAMES.map(n=>`<tr><td><span style="color:${colOf(n)}">●</span> ${n}</td><td>${f(BERLIB.gForBer(n,1e-3))}</td><td>${f(BERLIB.gForBer(n,1e-5))}</td></tr>`).join("");
+  $("req").innerHTML=`<thead><tr><th>Modulatie</th><th>BER 1e-3</th><th>BER 1e-5</th></tr></thead><tbody>${rows}</tbody>`;
+}
+(function init(){
+  $("showTheory").onchange=draw;$("showMeas").onchange=draw;
+  const M=BER.meta;
+  $("meta").textContent=`siggen ${M.siggen}, gemeten op ${M.date}: ${M.sps} samples/symbool, ${M.pulse} (roll-off ${M.roll_off}), stoppen bij ${M.min_errors} fouten of ${M.max_bits.toLocaleString("nl-BE")} bits per punt. Ontvanger: ${M.receiver}.`;
+  buildTabs();draw();req();
+})();
+</script></body></html>

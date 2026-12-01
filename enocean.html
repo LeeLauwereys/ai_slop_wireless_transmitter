@@ -1,0 +1,108 @@
+<!DOCTYPE html>
+<html lang="nl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>EnOcean — ECO260 Radio Lab</title><link rel="stylesheet" href="style.css"></head><body>
+<nav><b>ECO260 Radio Lab</b><a href="index.html">Simulator</a><a href="ber.html">BER-curves</a><a class="on" href="enocean.html">EnOcean</a><a href="bronnen.html">Bronnen</a><a href="uitleg.html">Uitleg</a><a href="v1-schatting.html">v1 (ongesourced)</a></nav>
+<main>
+<h1>EnOcean PTM 535 op de ECO 260</h1>
+<p class="sub">Gegevens uit de PTM 535 user manual (S7) en de ECO 260 datasheet (S1). Elke regel zegt waar de waarde vandaan komt: <span class="src">direct</span> staat zo in de bron, <span class="src">afgeleid</span> is door ons berekend.</p>
+
+<section class="card"><h2>Varianten</h2><div class="tw"><table id="var"></table></div>
+<p class="note">Alle varianten hebben een vooraf gemonteerde zweepantenne en worden gevoed door een ECO 260 of gelijkwaardige energiepuls (S7 §1.2–1.3). Datasnelheid 125 kbps voor alle drie.</p></section>
+
+<section class="card"><h2>Energiebudget per actuatie</h2>
+<div class="grid" id="ctl"></div>
+<div class="tw"><table class="kv" id="kv"></table></div>
+<p class="note">De zendtijd van 0,7 ms en 1,3 ms geldt volgens de manual voor "PTM 535" in het algemeen; de manual maakt geen apart onderscheid voor 535U en 535J. Een actuatie is één indrukken óf één loslaten van de ECO 260 (S7 §3.5). Het budget per sub-telegram is de bovengrens: de bronnen geven niet hoe de energie verdeeld wordt over zender, regeling en conversie.</p></section>
+
+<section class="card"><h2>Telegram</h2>
+<div class="tele"><div style="flex:1">RORG<br>1 byte</div><div style="flex:1">DATA<br>1 byte</div><div style="flex:4">EURID<br>4 byte</div><div style="flex:1">STATUS<br>1 byte</div></div>
+<div class="tw"><table class="kv" id="tele"></table></div></section>
+
+<section class="card"><h2>Bereik volgens de datasheet</h2>
+<div class="tw"><table id="rng"></table></div>
+<p class="note">De manual noemt deze getallen "a rough guide only" en eist eigen bereiktests (S7 §5.5). Het zijn geen gevoeligheden en niet te vergelijken met de laboratoriumwaarden van BLE en 802.15.4.</p>
+<h3>Wat de simulator ermee doet</h3>
+<div class="grid" id="rctl"></div>
+<div class="tw"><table class="kv" id="rkv"></table></div>
+<div class="warn">De gekalibreerde drempel is een <b>afgeleide, pessimistische</b> waarde: als de module echt 300 m haalt bij n = 2, dan is de ontvanger minstens zo gevoelig. De echte gevoeligheid staat niet in de manual. Daarom staat deze optie in de simulator standaard uit.</div></section>
+</main>
+<script src="data.js"></script>
+<script>
+"use strict";
+const $=id=>document.getElementById(id);
+const E=PROTOS.find(p=>p.id==="enocean");
+const S={eco:165,eff:100,v:0,m:0,n:2.7,fade:6};
+const tag=t=>`<span class="src">${t}</span>`;
+const f1=(v,d=1)=>v.toLocaleString("nl-BE",{minimumFractionDigits:d,maximumFractionDigits:d});
+const pl1=f=>20*Math.log10(f)-27.55;
+
+function ctl(box,u){
+  const d=document.createElement("div");d.className="ctl";
+  if(u.opts){
+    d.innerHTML=`<label><span>${u.label}</span></label><select>${u.opts.map((o,i)=>`<option value="${i}"${i===S[u.k]?" selected":""}>${o}</option>`).join("")}</select>`;
+    d.querySelector("select").onchange=e=>{S[u.k]=+e.target.value;render();};
+  }else{
+    d.innerHTML=`<label><span>${u.label}</span><output>${S[u.k]}</output></label><input type="range" min="${u.min}" max="${u.max}" step="${u.step||1}" value="${S[u.k]}">`;
+    const o=d.querySelector("output");
+    d.querySelector("input").oninput=e=>{S[u.k]=+e.target.value;o.textContent=S[u.k];render();};
+  }
+  box.appendChild(d);
+}
+function rows(list){return list.map(r=>`<tr><td>${r[0]}</td><td>${r[1]}</td><td>${tag(r[2])}</td></tr>`).join("");}
+
+function render(){
+  const v=E.variants[S.v],sec=S.m===1;
+  const n=sec?E.nsub.sec:E.nsub.std,t=sec?E.air.sec:E.air.std;
+  const eav=S.eco*S.eff/100,bud=eav/n,pmw=Math.pow(10,v.tx/10),erf=pmw*t; // mW × ms = µJ
+  $("kv").innerHTML=`<thead><tr><th>Grootheid</th><th>Waarde</th><th>Type</th></tr></thead><tbody>`+rows([
+    ["Sub-telegrammen per actuatie",`${n}`,"direct"],
+    ["Zendtijd per sub-telegram",`≈ ${f1(t)} ms`,"direct"],
+    ["Totale zendtijd per actuatie",`${f1(n*t)} ms (binnen ${E.win} ms)`,"afgeleid"],
+    ["Beschikbare energie per actuatie",`${f1(eav,0)} µJ`,"direct × aanname"],
+    ["Energiebudget per sub-telegram (bovengrens)",`${f1(bud)} µJ`,"afgeleid"],
+    ["TX-vermogen",`${v.tx} dBm = ${f1(pmw,2)} mW`,"direct"],
+    ["Uitgezonden RF-energie per sub-telegram",`${f1(erf,2)} µJ`,"afgeleid"],
+    ["Aandeel RF in het budget",`${f1(erf/bud*100)} %`,"afgeleid"],
+    ["Sub-telegrammen per klik (indrukken + loslaten)",`${2*n}`,"afgeleid"],
+    [`Max. gemiddeld vermogen bij ${E.maxRate} acties/s`,`${f1(eav*E.maxRate,0)} µW`,"afgeleid"]
+  ])+`</tbody>`;
+
+  // bereik
+  const thr=v.tx-pl1(v.f)-20*Math.log10(E.rangeCal);
+  const rg=10*Math.log10(1)+ (20*Math.log10(E.rangeCal)-S.fade)/(10*S.n);
+  $("rkv").innerHTML=`<thead><tr><th>Grootheid</th><th>Waarde</th><th>Type</th></tr></thead><tbody>`+rows([
+    ["Padverlies bij 300 m (n = 2)",`${f1(pl1(v.f)+20*Math.log10(E.rangeCal))} dB`,"model"],
+    ["Gevoeligheid die dit bereik vereist",`≤ ${f1(thr)} dBm`,"afgeleid"],
+    [`Modelbereik bij n = ${f1(S.n)}, fade ${S.fade} dB`,`${f1(Math.pow(10,rg),0)} m`,"model"],
+    ["Datasheet binnen / vrij veld",`${E.rangeIndoor} m / ${E.rangeFree} m`,"direct"]
+  ])+`</tbody>`;
+}
+(function init(){
+  $("var").innerHTML=`<thead><tr><th>Type</th><th>Ordercode</th><th>Frequentie</th><th>Modulatie</th><th>TX</th><th>Antenne</th><th>Markt</th></tr></thead><tbody>`+
+    E.variants.map(v=>`<tr><td><b>${v.name}</b></td><td>${v.code}</td><td>${f1(v.f,3)} MHz</td><td>${v.mod}</td><td>${v.tx} dBm</td><td>${v.ant} mm</td><td>${v.reg}</td></tr>`).join("")+`</tbody>`;
+  const air=8*E.tel/E.rate*1000;
+  $("tele").innerHTML=`<thead><tr><th>Grootheid</th><th>Waarde</th><th>Type</th></tr></thead><tbody>`+rows([
+    ["Telegramlengte (RPS en 1BS)",`${E.tel} byte`,"direct"],
+    ["Datasnelheid",`${E.rate/1000} kbps`,"direct"],
+    ["Zuivere databits / datasnelheid",`${f1(air,3)} ms`,"afgeleid"],
+    ["Genoemde zendtijd (standaard)",`≈ ${f1(E.air.std)} ms`,"direct"],
+    ["Verschil (preambule, sync, CRC e.d. niet gespecificeerd)",`≈ ${f1(E.air.std-air,2)} ms`,"afgeleid"],
+    ["Max. actuatiesnelheid",`${E.maxRate} per seconde`,"direct"]
+  ])+`</tbody>`;
+  $("rng").innerHTML=`<thead><tr><th>Situatie</th><th>Typisch bereik</th><th>Type</th></tr></thead><tbody>`+rows([
+    ["Vrij veld (maximum)","tot 300 m","direct"],
+    ["Binnen (maximum)","tot 30 m","direct"],
+    ["Zichtlijn in gangen / in hallen","30 m / tot 100 m","direct"],
+    ["Gipsplaat of droog hout","30 m, door max. 5 wanden","direct"],
+    ["Gewapend beton","10 m, door max. 1 plafond","direct"],
+    ["Schakelaar op metalen ondergrond","tot 30 % minder bereik","direct"]
+  ])+`</tbody>`;
+  [{k:"eco",label:"Energie per actuatie (µJ) — ECO 260 datasheet 120–210",min:120,max:210,step:5},
+   {k:"eff",label:"Extra conversie-efficiëntie (%) — aanname",min:10,max:100,step:1},
+   {k:"v",label:"Variant",opts:E.variants.map(x=>`${x.name} — ${f1(x.f,3)} MHz, ${x.mod}, ${x.tx} dBm`)},
+   {k:"m",label:"Modus",opts:["Standaard: 3 sub-telegrammen van 0,7 ms","Enhanced security: 2 sub-telegrammen van 1,3 ms"]}].forEach(u=>ctl($("ctl"),u));
+  [{k:"n",label:"Padverlies-exponent n — aanname",min:2,max:4,step:.1},
+   {k:"fade",label:"Fade margin (dB)",min:0,max:20,step:1}].forEach(u=>ctl($("rctl"),u));
+  render();
+})();
+</script></body></html>
